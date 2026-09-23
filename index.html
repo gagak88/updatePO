@@ -85,12 +85,14 @@ tfoot td { background:var(--s50); }
       <button class="tab-btn" onclick="switchTab('budget',this)">⚖️ PO vs Biaya</button>
       <button class="tab-btn" onclick="switchTab('cashflow',this)">🔄 Cash Out vs In</button>
       <button class="tab-btn" onclick="switchTab('rekapfin',this)">📋 Rekap Finance</button>
+      <button class="tab-btn" onclick="switchTab('bagihasil',this)">🤝 Bagi Hasil</button>
     </div>
     <div id="tab-keuangan"></div>
     <div id="tab-po" class="hidden"></div>
     <div id="tab-budget" class="hidden"></div>
     <div id="tab-cashflow" class="hidden"></div>
     <div id="tab-rekapfin" class="hidden"></div>
+    <div id="tab-bagihasil" class="hidden"></div>
   </div>
 </div>
 <script>
@@ -103,7 +105,7 @@ const SHEETS = {
   FINANCE:   'https://docs.google.com/spreadsheets/d/e/2PACX-1vS8A_pQXp9MK-skO8muyNK_vO8STeicbaaqgmv3jvrEMmUHCWtYKVX6elBtKdo_BhvdIYme4H8FEsKU/pub?gid=960279144&single=true&output=csv',
 };
 
-let poData=[], financeRaw=[], activeTab='keuangan', invoicePct='100', finFilterPO='all';
+let poData=[], financeRaw=[], activeTab='keuangan', invoicePct='100', finFilterPO='all', bhFilterPO='all';
 const fmt=n=>n==null?'-':'Rp '+Math.round(n).toLocaleString('id-ID');
 const fmtNum=n=>Math.round(n).toLocaleString('id-ID');
 const pctC=(a,b)=>b===0?0:(a/b)*100;
@@ -131,7 +133,7 @@ async function loadData(){
 function buildFilter(){const sel=document.getElementById('poFilter');sel.innerHTML='<option value="all">Semua PO ('+poData.length+')</option>';poData.forEach(p=>{sel.innerHTML+='<option value="'+p.no_po+'">'+shortPO(p.no_po)+'</option>';});}
 function getFiltered(){const v=document.getElementById('poFilter').value;return v==='all'?poData:poData.filter(p=>p.no_po===v);}
 function getTotals(d){return d.reduce((a,p)=>({qty:a.qty+p.total_qty,nominal:a.nominal+p.total_nominal,lolos:a.lolos+p.total_lolos,sisa:a.sisa+p.total_sisa,cash_in:a.cash_in+p.cash_in,cash_out:a.cash_out+p.cash_out,hpp:a.hpp+p.total_hpp}),{qty:0,nominal:0,lolos:0,sisa:0,cash_in:0,cash_out:0,hpp:0});}
-function switchTab(tab,btn){activeTab=tab;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');['keuangan','po','budget','cashflow','rekapfin'].forEach(t=>{document.getElementById('tab-'+t).classList.toggle('hidden',t!==tab);});}
+function switchTab(tab,btn){activeTab=tab;document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');['keuangan','po','budget','cashflow','rekapfin','bagihasil'].forEach(t=>{document.getElementById('tab-'+t).classList.toggle('hidden',t!==tab);});}
 
 function render(){
   const data=getFiltered(),t=getTotals(data),fp=pctC(t.lolos,t.qty);
@@ -141,7 +143,7 @@ function render(){
     '<div class="summary-card" style="border-top:4px solid '+(fp>=80?'var(--green)':'var(--red)')+'"><div class="sc-label">Fulfillment</div><div class="sc-value" style="font-size:22px;color:'+(fp>=80?'var(--green)':'var(--red)')+'">'+fp.toFixed(1)+'%</div><div class="sc-unit">'+fmtNum(t.lolos)+' / '+fmtNum(t.qty)+'</div></div>'+
     '<div class="summary-card" style="border-top:4px solid var(--red)"><div class="sc-label">Total Cash Out</div><div class="sc-value" style="font-size:16px;color:var(--red)">'+fmt(t.cash_out)+'</div></div>'+
     '<div class="summary-card" style="border-top:4px solid var(--green)"><div class="sc-label">Total Cash In</div><div class="sc-value" style="font-size:16px;color:var(--green)">'+fmt(t.cash_in)+'</div></div>';
-  renderKeuangan(data,t);renderPO(data,t);renderBudget(data,t);renderCashflow(data,t);renderRekapFinance();
+  renderKeuangan(data,t);renderPO(data,t);renderBudget(data,t);renderCashflow(data,t);renderRekapFinance();renderBagiHasil();
 }
 
 // HELPERS
@@ -203,6 +205,69 @@ function renderRekapFinance(){
   document.getElementById('tab-rekapfin').innerHTML=
     '<div class="section-box"><h3 class="section-title">Rekap Seluruh Data Finance</h3><p class="section-desc">Menampilkan semua transaksi cash in dan cash out dari sheet Finance</p><div class="mini-cards">'+mc('Total Transaksi',filtered.length+' transaksi','#eff6ff','var(--blue)')+mc('Total Cash In',fmt(totalIn),'#f0fdf4','var(--green)')+mc('Total Cash Out',fmt(totalOut),'#fef2f2','var(--red)')+mc('Selisih (In - Out)',fmt(selisih),selisih>=0?'#f0fdf4':'#fef2f2',selisih>=0?'var(--green)':'var(--red)')+'</div></div>'+
     '<div class="section-box"><h3 class="section-title">Detail Transaksi</h3><div class="finance-filter-row"><label>Filter No PO:</label><select class="filter-select" onchange="finFilterPO=this.value;renderRekapFinance();">'+poOpts+'</select><span style="font-size:12px;color:var(--s400)">'+filtered.length+' transaksi ditampilkan</span></div><div class="table-wrap"><table><thead><tr><th style="text-align:center;width:50px">No</th><th>Tanggal</th><th>No PO</th><th style="text-align:right">Cash In</th><th style="text-align:right">Cash Out</th><th>Keterangan</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="3" style="font-weight:700">TOTAL ('+filtered.length+' transaksi)</td><td style="text-align:right;font-weight:700;font-family:monospace;color:var(--green)">'+fmt(totalIn)+'</td><td style="text-align:right;font-weight:700;font-family:monospace;color:var(--red)">'+fmt(totalOut)+'</td><td style="font-weight:700;font-family:monospace;color:'+(selisih>=0?'var(--green)':'var(--red)')+'">Selisih: '+fmt(selisih)+'</td></tr></tfoot></table></div></div>';
+}
+
+// ============================================================
+// TAB 6: BAGI HASIL
+// ============================================================
+let bhCO=0, bhCI=0, bhRows=null;
+const BH_BCA_PCT=2.5;
+function bhEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function bhKey(){return 'bagihasil:'+bhFilterPO;}
+function bhLoad(){try{const v=JSON.parse(localStorage.getItem(bhKey())||'null');if(Array.isArray(v)&&v.length===4)return v;}catch(e){}return [0,1,2,3].map(()=>({ket:'',angka:'',pct:''}));}
+function bhSave(){try{localStorage.setItem(bhKey(),JSON.stringify(bhRows));}catch(e){}}
+function bhAngka(v){let s=String(v||'').trim().replace(/[^\d.,-]/g,'');if(!s)return null;s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isNaN(n)?null:n;}
+function bhPct(v){const s=String(v||'').trim().replace('%','').replace(',','.');if(!s)return null;const n=parseFloat(s);return isNaN(n)?null:n;}
+function bhColor(id,n){const el=document.getElementById(id);if(el)el.style.color=n<0?'var(--red)':'var(--green)';}
+function bhSet(id,txt){const el=document.getElementById(id);if(el)el.textContent=txt;}
+function bhInput(i,field,val){bhRows[i][field]=val;bhSave();bhCalc();}
+
+function renderBagiHasil(){
+  const fin=bhFilterPO==='all'?financeRaw:financeRaw.filter(r=>r.no_po===bhFilterPO);
+  bhCO=fin.reduce((a,r)=>a+r.cash_out,0);
+  bhCI=fin.reduce((a,r)=>a+r.cash_in,0);
+  bhRows=bhLoad();
+  let opts='<option value="all">Semua PO ('+poData.length+')</option>';
+  poData.forEach(p=>{opts+='<option value="'+bhEsc(p.no_po)+'" '+(bhFilterPO===p.no_po?'selected':'')+'>'+shortPO(p.no_po)+'</option>';});
+  const inp='width:100%;padding:6px 8px;border:1px solid var(--s300);border-radius:6px;font-size:13px;outline:none;';
+  let rows='<tr><td style="font-weight:700">Biaya BCA</td><td style="text-align:right;font-family:monospace">'+fmt(bhCO)+'</td><td style="text-align:right;font-family:monospace">2,5%</td><td id="bh-n0" style="text-align:right;font-family:monospace;font-weight:600">-</td></tr>';
+  bhRows.forEach((r,i)=>{
+    rows+='<tr><td><input style="'+inp+'" placeholder="Judul biaya" value="'+bhEsc(r.ket)+'" oninput="bhInput('+i+',\'ket\',this.value)"></td>'+
+      '<td><input style="'+inp+'text-align:right;font-family:monospace" inputmode="numeric" placeholder="0" value="'+bhEsc(r.angka)+'" oninput="bhInput('+i+',\'angka\',this.value)"></td>'+
+      '<td><input style="'+inp+'text-align:right;font-family:monospace" inputmode="decimal" placeholder="%" value="'+bhEsc(r.pct)+'" oninput="bhInput('+i+',\'pct\',this.value)"></td>'+
+      '<td id="bh-n'+(i+1)+'" style="text-align:right;font-family:monospace;font-weight:600">-</td></tr>';
+  });
+  const line='display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--s100);font-size:14px';
+  document.getElementById('tab-bagihasil').innerHTML=
+    '<div class="section-box"><h3 class="section-title">Bagi Hasil</h3><div class="finance-filter-row"><label>Filter No PO:</label><select class="filter-select" onchange="bhFilterPO=this.value;renderBagiHasil();">'+opts+'</select></div>'+
+    '<div class="mini-cards">'+mc('Total Cash Out',fmt(bhCO),'#fef2f2','var(--red)')+mc('Total Cash In',fmt(bhCI),'#f0fdf4','var(--green)')+mc('Selisih (In - Out)','<span id="bh-sel">'+fmt(bhCI-bhCO)+'</span>',(bhCI-bhCO)>=0?'#f0fdf4':'#fef2f2',(bhCI-bhCO)>=0?'var(--green)':'var(--red)')+'</div></div>'+
+    '<div class="section-box"><h3 class="section-title">Biaya Tambahan</h3><p class="section-desc">Biaya BCA otomatis 2,5% dari total cash out. Baris lain: Nominal = Angka × Persentase (kalau persentase kosong, Nominal = Angka). Isian tersimpan di browser ini per PO.</p><div class="table-wrap"><table><colgroup><col style="width:34%"><col style="width:24%"><col style="width:14%"><col style="width:28%"></colgroup><thead><tr><th>Keterangan</th><th style="text-align:right">Angka</th><th style="text-align:right">Persentase</th><th style="text-align:right">Nominal</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="3" style="font-weight:700">TOTAL BIAYA TAMBAHAN</td><td id="bh-tot" style="text-align:right;font-weight:700;font-family:monospace;color:var(--red)">-</td></tr></tfoot></table></div></div>'+
+    '<div class="section-box"><h3 class="section-title">Net Margin</h3>'+
+      '<div style="'+line+'"><span style="color:var(--s500)">Selisih (Cash In - Cash Out)</span><span id="bh-r1" style="font-family:monospace;font-weight:600">-</span></div>'+
+      '<div style="'+line+'"><span style="color:var(--s500)">Dikurangi Total Biaya Tambahan</span><span id="bh-r2" style="font-family:monospace;font-weight:600;color:var(--red)">-</span></div>'+
+      '<div style="'+line+';border-bottom:none"><span style="font-weight:700">NET MARGIN</span><span id="bh-nm" style="font-family:monospace;font-weight:800;font-size:18px">-</span></div>'+
+      '<div class="mini-cards" style="margin-top:12px;margin-bottom:0">'+mc('Imam (50%)','<span id="bh-imam">-</span>','#eff6ff','var(--blue)')+mc('Pak Albi (50%)','<span id="bh-albi">-</span>','#f5f3ff','var(--purple)')+'</div>'+
+    '</div>';
+  bhCalc();
+}
+
+function bhCalc(){
+  const bca=bhCO*BH_BCA_PCT/100;
+  let tot=bca;
+  bhSet('bh-n0',fmt(bca));
+  bhRows.forEach((r,i)=>{
+    const a=bhAngka(r.angka);
+    if(a===null){bhSet('bh-n'+(i+1),'-');return;}
+    const p=bhPct(r.pct),nom=p===null?a:a*p/100;
+    tot+=nom;bhSet('bh-n'+(i+1),fmt(nom));
+  });
+  const sel=bhCI-bhCO,nm=sel-tot;
+  bhSet('bh-tot',fmt(tot));
+  bhSet('bh-r1',fmt(sel));bhColor('bh-r1',sel);
+  bhSet('bh-r2','- '+fmt(tot));
+  bhSet('bh-nm',fmt(nm));bhColor('bh-nm',nm);
+  bhSet('bh-imam',fmt(nm/2));bhColor('bh-imam',nm);
+  bhSet('bh-albi',fmt(nm/2));bhColor('bh-albi',nm);
 }
 
 loadData();
